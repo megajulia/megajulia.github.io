@@ -1,0 +1,20 @@
+---
+---
+<figure>
+<div class="legend"><span><i class="lg"></i>global layer</span><span><i class="lw"></i>sliding-window layer</span></div>
+<div class="bars">
+<div class="hg">SDPA + dense mask (Hugging Face default)</div>
+<div class="hb b"><span class="hl">global</span><span class="ht"><i style="width:96.4%"></i></span><span class="hv">347.1 µs</span></div>
+<div class="hb b w"><span class="hl">window</span><span class="ht"><i style="width:95.9%"></i></span><span class="hv">345.1 µs</span></div>
+<div class="hg">FlashAttention-2 (SDPA)</div>
+<div class="hb b"><span class="hl">global</span><span class="ht"><i style="width:44.1%"></i></span><span class="hv">158.7 µs</span></div>
+<div class="hb w"><span class="hl">window</span><span class="ht na">no sliding window</span><span class="hv">—</span></div>
+<div class="hg">FlexAttention</div>
+<div class="hb b"><span class="hl">global</span><span class="ht"><i style="width:51.8%"></i></span><span class="hv">186.4 µs</span></div>
+<div class="hb b w"><span class="hl">window</span><span class="ht"><i style="width:32.1%"></i></span><span class="hv">115.7 µs</span></div>
+<div class="hg">ours</div>
+<div class="hb o"><span class="hl">global</span><span class="ht"><i style="width:22.3%"></i></span><span class="hv">80.3 µs</span></div>
+<div class="hb o w"><span class="hl">window</span><span class="ht"><i style="width:10.6%"></i></span><span class="hv">38.2 µs</span></div>
+</div>
+<figcaption>Per-call attention time at 1024 tokens (Julia-1 shapes, RTX A500 at 1005 MHz). Eager PyTorch takes 2,531 µs for both layer types.</figcaption>
+</figure>

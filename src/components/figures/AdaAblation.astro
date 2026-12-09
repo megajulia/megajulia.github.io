@@ -1,0 +1,24 @@
+---
+---
+<figure>
+<div class="scroll">
+<table class="bt top">
+<thead>
+<tr><th>RTX 5000 Ada, one request</th><th class="l">GPU ms, 128 tokens</th><th>×</th><th>1024 tokens</th><th>×</th></tr>
+</thead>
+<tbody>
+<tr class="b"><td>PyTorch eager (HF)</td><td class="barcell"><span class="bar"><i style="width:95.2%"></i></span><code>11.79</code></td><td><code>0.11×</code></td><td><code>13.36</code></td><td><code>0.21×</code></td></tr>
+<tr class="b"><td>weights stored in BF16</td><td class="barcell"><span class="bar"><i style="width:93.7%"></i></span><code>10.92</code></td><td><code>0.11×</code></td><td><code>12.59</code></td><td><code>0.22×</code></td></tr>
+<tr class="b"><td>CUDA Graphs</td><td class="barcell"><span class="bar"><i style="width:59.8%"></i></span><code>2.00</code></td><td><code>0.62×</code></td><td><code>3.91</code></td><td><code>0.71×</code></td></tr>
+<tr class="b"><td>torch.compile</td><td class="barcell"><span class="bar"><i style="width:65.9%"></i></span><code>2.71</code></td><td><code>0.46×</code></td><td><code>3.09</code></td><td><code>0.90×</code></td></tr>
+<tr class="b"><td>torch.compile + CUDA Graphs</td><td class="barcell"><span class="bar"><i style="width:50.2%"></i></span><code>1.24</code></td><td><code>1.00×</code></td><td><code>2.77</code></td><td><code>1.00×</code></td></tr>
+<tr class="o"><td>our per-step kernels</td><td class="barcell"><span class="bar"><i style="width:44.9%"></i></span><code>0.95</code></td><td><code>1.31×</code></td><td><code>1.90</code></td><td><code>1.46×</code></td></tr>
+<tr class="o"><td>our layer kernel</td><td class="barcell"><span class="bar"><i style="width:43.9%"></i></span><code>0.90</code></td><td><code>1.38×</code></td><td><code>2.07</code></td><td><code>1.34×</code></td></tr>
+<tr class="o"><td>our megakernel</td><td class="barcell"><span class="bar"><i style="width:42.7%"></i></span><code>0.85</code></td><td><code>1.46×</code></td><td><code>2.04</code></td><td><code>1.36×</code></td></tr>
+<tr class="o"><td>our megakernel + head</td><td class="barcell"><span class="bar"><i style="width:42.5%"></i></span><code>0.84</code></td><td><code>1.48×</code></td><td><code>2.10</code></td><td><code>1.32×</code></td></tr>
+<tr class="f"><td>roofline floor</td><td class="barcell"><span class="bar"><i style="width:11.7%"></i></span><code>0.18</code></td><td></td><td><code>0.58</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<figcaption>Latency breakdown on the RTX 5000 Ada (Eval 2 build). Bars use a log scale; × is speedup relative to <code>torch.compile</code> + CUDA Graphs.</figcaption>
+</figure>

@@ -1,0 +1,36 @@
+---
+---
+<figure>
+<div class="scroll">
+<svg aria-label="Julia-1 architecture: input tokens with MASK option markers, embedding table, 22 ModernBERT encoder layers, and decision head" role="img" style="min-width:540px" viewbox="0 0 640 300">
+<defs><marker id="ah1" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+<rect class="box" height="26" rx="3" width="38.0" x="14.0" y="16"></rect><text class="sm" text-anchor="middle" x="33.0" y="33.5">[CLS]</text>
+<rect class="box" height="26" rx="3" width="43.6" x="55.0" y="16"></rect><text class="sm" text-anchor="middle" x="76.8" y="33.5">choice</text>
+<rect class="box" height="26" rx="3" width="60.4" x="101.6" y="16"></rect><text class="sm" text-anchor="middle" x="131.8" y="33.5">question…</text>
+<rect class="box" height="26" rx="3" width="38.0" x="165.0" y="16"></rect><text class="sm" text-anchor="middle" x="184.0" y="33.5">[SEP]</text>
+<rect class="acc-f" height="26" rx="3" width="43.6" x="206.0" y="16"></rect><text class="on-acc sm" text-anchor="middle" x="227.8" y="33.5">[MASK]</text>
+<rect class="box" height="26" rx="3" width="38.0" x="252.6" y="16"></rect><text class="sm" text-anchor="middle" x="271.6" y="33.5">opt 1</text>
+<rect class="acc-f" height="26" rx="3" width="43.6" x="293.6" y="16"></rect><text class="on-acc sm" text-anchor="middle" x="315.4" y="33.5">[MASK]</text>
+<rect class="box" height="26" rx="3" width="38.0" x="340.2" y="16"></rect><text class="sm" text-anchor="middle" x="359.2" y="33.5">opt 2</text>
+<rect class="acc-f" height="26" rx="3" width="43.6" x="381.2" y="16"></rect><text class="on-acc sm" text-anchor="middle" x="403.0" y="33.5">[MASK]</text>
+<rect class="box" height="26" rx="3" width="38.0" x="427.8" y="16"></rect><text class="sm" text-anchor="middle" x="446.8" y="33.5">opt 3</text>
+<rect class="box" height="26" rx="3" width="38.0" x="468.8" y="16"></rect><text class="sm" text-anchor="middle" x="487.8" y="33.5">[SEP]</text>
+<rect class="box" height="26" rx="3" width="54.8" x="509.8" y="16"></rect><text class="sm" text-anchor="middle" x="537.2" y="33.5">context…</text>
+<rect class="box" height="26" rx="3" width="38.0" x="567.6" y="16"></rect><text class="sm" text-anchor="middle" x="586.6" y="33.5">[SEP]</text>
+<line class="ln" marker-end="url(#ah1)" x1="320" x2="320" y1="44" y2="66"></line>
+<rect class="box2" height="30" rx="3" width="612" x="14" y="68"></rect><text text-anchor="middle" x="320.0" y="88.0">embedding lookup: 1 row per token from a 256,000 × 384 table (98M of 144.3M params)</text>
+<line class="ln" marker-end="url(#ah1)" x1="320" x2="320" y1="100" y2="118"></line>
+<rect class="ink-f" height="56" rx="2" width="18" x="38" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="64" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="90" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="116" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="142" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="168" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="194" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="220" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="246" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="272" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="298" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="324" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="350" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="376" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="402" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="428" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="454" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="480" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="506" y="122"></rect><rect class="box" height="44" rx="2" width="18" x="532" y="128"></rect><rect class="box" height="44" rx="2" width="18" x="558" y="128"></rect><rect class="ink-f" height="56" rx="2" width="18" x="584" y="122"></rect>
+<text text-anchor="middle" x="320.0" y="198.0">22 encoder layers: 8 global (mauve) and 14 sliding-window ±64 (grey)</text>
+<text class="mut" text-anchor="middle" x="320.0" y="214.0">hidden size 384, 6 heads of 64, GeGLU MLP width 1152</text>
+<line class="ln" marker-end="url(#ah1)" x1="300" x2="300" y1="222" y2="240"></line>
+<rect class="box2" height="42" rx="3" width="300" x="150" y="244"></rect><text text-anchor="middle" x="300.0" y="262.0">decision head: 2 small transformer layers,</text><text text-anchor="middle" x="300.0" y="278.0">then a scorer at each [MASK] row</text>
+<line class="ln" marker-end="url(#ah1)" x1="452" x2="488" y1="265" y2="265"></line>
+<rect class="acc-f" height="9" rx="1" width="92" x="532" y="249"></rect><text class="sm" text-anchor="end" x="526.0" y="257.5">opt 1</text>
+<rect class="base-f" height="9" rx="1" width="40" x="532" y="262"></rect><text class="sm" text-anchor="end" x="526.0" y="270.5">opt 2</text>
+<rect class="base-f" height="9" rx="1" width="18" x="532" y="275"></rect><text class="sm" text-anchor="end" x="526.0" y="283.5">opt 3</text>
+<text class="mut sm" text-anchor="start" x="532.0" y="241.0">one score per option</text>
+</svg>
+</div>
+<figcaption>A forward pass of Julia-1. Out of 144.3M parameters, 98.3M sit in the embedding table, where we only read one row per input token. Another 45.7M are the GEMM weights across the encoder and head, around 91 MB in 16-bit.</figcaption>
+</figure>

@@ -1,0 +1,14 @@
+---
+---
+<figure>
+<div class="legend"><span><i class="lr"></i>built-in rule</span><span><i class="lt"></i>autotuned</span><span><i class="lp"></i><code>torch.compile</code> + CUDA Graphs</span></div>
+<div class="bars">
+<div class="hb db"><span class="hl">128 tokens</span><span class="ht"><s style="left:23.1%;width:0.5%"></s><em class="p" style="left:29.4%"></em><em class="r" style="left:23.6%"></em><em class="n" style="left:23.1%"></em></span><span class="hv">−2%</span></div>
+<div class="hb db"><span class="hl">256 tokens</span><span class="ht"><s style="left:27.9%;width:7.2%"></s><em class="p" style="left:34.4%"></em><em class="r" style="left:35.1%"></em><em class="n" style="left:27.9%"></em></span><span class="hv">−20%</span></div>
+<div class="hb db"><span class="hl">512 tokens</span><span class="ht"><s style="left:46.5%;width:11.3%"></s><em class="p" style="left:52.6%"></em><em class="r" style="left:57.7%"></em><em class="n" style="left:46.5%"></em></span><span class="hv">−20%</span></div>
+<div class="hb db"><span class="hl">768 tokens</span><span class="ht"><s style="left:63.4%;width:8.7%"></s><em class="p" style="left:71.8%"></em><em class="r" style="left:72.1%"></em><em class="n" style="left:63.4%"></em></span><span class="hv">−12%</span></div>
+<div class="hb db"><span class="hl">1024 tokens</span><span class="ht"><s style="left:80.1%;width:1.7%"></s><em class="p" style="left:94.3%"></em><em class="r" style="left:80.1%"></em><em class="n" style="left:81.8%"></em></span><span class="hv">+2%</span></div>
+<div class="hb axis"><span></span><span class="ht"><em style="left:0.0%">0 ms</em><em style="left:26.7%">2 ms</em><em style="left:53.3%">4 ms</em><em style="left:80.0%">6 ms</em></span><span></span></div>
+</div>
+<figcaption>GLiDE-0.4B on the L40S (142 SMs), single request, per-step path. Measuring on the target GPU recovered 20% at 256 and 512 tokens, with a 2% regression at 1024 tokens.</figcaption>
+</figure>

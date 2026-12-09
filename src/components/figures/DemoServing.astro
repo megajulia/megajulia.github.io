@@ -1,0 +1,25 @@
+---
+---
+<figure>
+<div class="scroll">
+<svg aria-label="Support-ticket triage serving pipeline: triage client to GLiDE HTTP server to our Rust CUDA engine and back" role="img" style="min-width:560px" viewbox="0 0 680 150">
+<defs><marker id="ah7" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+<rect class="box2" height="78" rx="4" width="104" x="8" y="34"></rect><text text-anchor="middle" x="60.0" y="59.0">triage client</text><text class="mut" text-anchor="middle" x="60.0" y="77.0">32 tickets ×</text><text class="mut" text-anchor="middle" x="60.0" y="95.0">7 questions</text>
+<rect class="box" height="78" rx="4" width="178" x="162" y="34"></rect><text text-anchor="middle" x="251.0" y="59.0">GLiDE HTTP server</text><text class="mut" text-anchor="middle" x="251.0" y="77.0">micro-batching, prompts</text><text class="mut" text-anchor="middle" x="251.0" y="95.0">&amp; tokenizer (1.2 ms)</text>
+<rect class="acc-o" height="78" rx="4" width="172" x="398" y="34"></rect><text text-anchor="middle" x="484.0" y="59.0">our engine on GPU</text><text class="mut" text-anchor="middle" x="484.0" y="77.0">7 questions packed in</text><text class="mut" text-anchor="middle" x="484.0" y="95.0">1 forward pass (87 ms)</text>
+<rect class="box2" height="78" rx="4" width="56" x="618" y="34"></rect><text text-anchor="middle" x="646.0" y="77.0">answers</text>
+<line class="ln" marker-end="url(#ah7)" x1="112" x2="160" y1="73" y2="73"></line><text class="mut" text-anchor="middle" x="136.0" y="24.0">POST</text>
+<line class="ln" marker-end="url(#ah7)" x1="340" x2="396" y1="73" y2="73"></line><text class="mut" text-anchor="middle" x="368.0" y="24.0">token ids</text>
+<line class="ln" marker-end="url(#ah7)" x1="570" x2="616" y1="73" y2="73"></line><text class="mut" text-anchor="middle" x="593.0" y="24.0">logits</text>
+</svg>
+</div>
+<div class="bars demo">
+<div class="hg">median latency per ticket, over HTTP</div>
+<div class="hb o"><span class="hl">our engine</span><span class="ht"><i style="width:52%"></i></span><span class="hv">90.4 ms</span></div>
+<div class="hb b"><span class="hl">GLiDE runtime</span><span class="ht"><i style="width:100%"></i></span><span class="hv">173.9 ms</span></div>
+<div class="hg">throughput</div>
+<div class="hb o"><span class="hl">our engine</span><span class="ht"><i style="width:100%"></i></span><span class="hv">10.7 /s</span></div>
+<div class="hb b"><span class="hl">GLiDE runtime</span><span class="ht"><i style="width:51.4%"></i></span><span class="hv">5.5 /s</span></div>
+</div>
+<figcaption>Drop-in serving on the RTX A500: GLiDE's server and API with only <code>_logits</code> replaced by our engine, compared against GLiDE's BF16 PyTorch runtime. 223 of 224 answers match.</figcaption>
+</figure>

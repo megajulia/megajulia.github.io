@@ -1,0 +1,32 @@
+---
+---
+<figure>
+<div class="scroll">
+<svg aria-label="Kernel launches per request vs GPU time on RTX 5000 Ada at 128 tokens" role="img" style="min-width:540px" viewbox="0 0 640 318">
+<defs><marker id="ah9" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+<line class="hair" x1="76.0" x2="76.0" y1="24" y2="262"></line><text class="halo" text-anchor="middle" x="76.0" y="280.0">1</text>
+<line class="hair" x1="254.0" x2="254.0" y1="24" y2="262"></line><text class="halo" text-anchor="middle" x="254.0" y="280.0">10</text>
+<line class="hair" x1="432.0" x2="432.0" y1="24" y2="262"></line><text class="halo" text-anchor="middle" x="432.0" y="280.0">100</text>
+<line class="hair" x1="610.0" x2="610.0" y1="24" y2="262"></line><text class="halo" text-anchor="middle" x="610.0" y="280.0">1000</text>
+<line class="hair" x1="76" x2="610" y1="262.0" y2="262.0"></line><text class="halo" text-anchor="end" x="68.0" y="266.0">0.5</text>
+<line class="hair" x1="76" x2="610" y1="217.3" y2="217.3"></line><text class="halo" text-anchor="end" x="68.0" y="221.3">1</text>
+<line class="hair" x1="76" x2="610" y1="172.6" y2="172.6"></line><text class="halo" text-anchor="end" x="68.0" y="176.6">2</text>
+<line class="hair" x1="76" x2="610" y1="113.4" y2="113.4"></line><text class="halo" text-anchor="end" x="68.0" y="117.4">5</text>
+<line class="hair" x1="76" x2="610" y1="68.7" y2="68.7"></line><text class="halo" text-anchor="end" x="68.0" y="72.7">10</text>
+<line class="hair" x1="76" x2="610" y1="24.0" y2="24.0"></line><text class="halo" text-anchor="end" x="68.0" y="28.0">20</text>
+<text class="halo" text-anchor="middle" x="343.0" y="304.0">kernel launches per request (log scale)</text>
+<text class="halo" text-anchor="middle" transform="rotate(-90 18 143.0)" x="18.0" y="143.0">GPU ms, 128 tokens (log scale)</text>
+<polyline class="acc-s" points="449.2,220.6 355.1,224.1 285.3,227.8 76.0,228.5" stroke-width="1.8"></polyline>
+<line class="ln" marker-end="url(#ah9)" x1="592.8" x2="592.8" y1="66.1" y2="163.6"></line>
+<circle class="base-f" cx="592.8" cy="58.1" r="5.5"></circle><text class="halo" text-anchor="end" x="580.8" y="63.1">PyTorch eager (~800 kernels)</text>
+<circle class="base-f" cx="592.8" cy="172.6" r="5.5"></circle><text class="halo" text-anchor="end" x="580.8" y="177.6">CUDA Graphs (same ~800 kernels)</text>
+<text class="halo mut" text-anchor="end" x="580.8" y="119.3">5.9× faster from removing CPU dispatch</text>
+<circle class="acc-f" cx="449.2" cy="220.6" r="5.5"></circle><text class="halo" text-anchor="middle" x="449.2" y="200.6">per-step (125)</text>
+<circle class="acc-f" cx="355.1" cy="224.1" r="5.5"></circle><text class="halo" text-anchor="middle" x="355.1" y="246.1">layer kernel (37)</text>
+<circle class="acc-f" cx="285.3" cy="227.8" r="5.5"></circle><text class="halo" text-anchor="middle" x="285.3" y="207.8">megakernel (15)</text>
+<circle class="acc-f" cx="76.0" cy="228.5" r="5.5"></circle><text class="halo" text-anchor="start" x="80.0" y="250.5">megakernel + head (1)</text>
+<text class="halo mut" text-anchor="start" x="80.0" y="150.0">125 launches → 1: 0.95 → 0.84 ms (12%)</text>
+</svg>
+</div>
+<figcaption>Kernel launches vs. GPU time on the RTX 5000 Ada at 128 tokens. Removing Python dispatch overhead and fusing kernels account for almost all of the speedup.</figcaption>
+</figure>

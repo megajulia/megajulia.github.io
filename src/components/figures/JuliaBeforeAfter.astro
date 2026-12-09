@@ -1,0 +1,13 @@
+---
+---
+<div class="scroll">
+<table class="bt">
+<thead><tr><th>Julia-1 (A500, 1005 MHz)</th><th>before</th><th>new GEMM</th><th>+ autotuning</th><th>change</th><th>compile + Graphs</th><th>speedup</th></tr></thead>
+<tbody>
+<tr><td>128 tokens</td><td>4.194</td><td>3.386</td><td><strong>2.953</strong></td><td>−29.6%</td><td>3.942</td><td>1.33×</td></tr>
+<tr><td>256 tokens</td><td>5.318</td><td>4.788</td><td><strong>4.555</strong></td><td>−14.3%</td><td>6.585</td><td>1.45×</td></tr>
+<tr><td>512 tokens</td><td>8.187</td><td>7.792</td><td><strong>7.409</strong></td><td>−9.5%</td><td>11.666</td><td>1.57×</td></tr>
+<tr><td>1024 tokens</td><td>15.643</td><td>14.202</td><td><strong>13.159</strong></td><td>−15.9%</td><td>27.998</td><td>2.13×</td></tr>
+</tbody>
+</table>
+</div>

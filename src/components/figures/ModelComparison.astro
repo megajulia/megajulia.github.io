@@ -1,0 +1,14 @@
+---
+---
+<div class="scroll">
+<table class="bt">
+<thead><tr><th></th><th class="l">Julia-1</th><th class="l">GLiDE-0.4B</th></tr></thead>
+<tbody>
+<tr><td>Encoder</td><td class="w">22 layers, hidden 384, 6 heads, MLP 1152</td><td class="w">28 layers, hidden 1024, 16 heads, MLP 2624</td></tr>
+<tr><td>Vocabulary</td><td class="w">256,000</td><td class="w">50,368</td></tr>
+<tr><td>Decision head</td><td class="w">2 transformer layers + scorer at each <code>[MASK]</code></td><td class="w">Final LayerNorm + 255-way linear readout at one token</td></tr>
+<tr><td>Compute &amp; weights</td><td class="w">12 GFLOP at 128 tok, 91 MB weights</td><td class="w">90 GFLOP at 128 tok, 687 MB weights</td></tr>
+<tr><td>JevBench score</td><td class="w">111 / 231</td><td class="w">180 / 231</td></tr>
+</tbody>
+</table>
+</div>

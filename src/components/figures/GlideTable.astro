@@ -1,0 +1,18 @@
+---
+---
+<div class="scroll">
+<table class="bt">
+<thead>
+<tr><th>GLiDE-0.4B (GPU ms, B = 1)</th><th>A500, 128</th><th>512</th><th>1024</th><th>L40S, 128</th><th>512</th><th>1024</th></tr>
+</thead>
+<tbody>
+<tr><td>PyTorch eager</td><td>23.99</td><td>81.16</td><td>162.52</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td><code>torch.compile</code> + Graphs</td><td>15.43</td><td>64.02</td><td>138.11</td><td>2.21</td><td>3.94</td><td>7.07</td></tr>
+<tr class="o"><td>our per-step kernels</td><td><strong>14.44</strong></td><td><strong>50.05</strong></td><td><strong>98.99</strong></td><td><strong>1.73</strong></td><td><strong>3.48</strong></td><td><strong>6.14</strong></td></tr>
+<tr><td>our layer kernel</td><td>17.25</td><td>56.67</td><td>114.73</td><td>1.85</td><td>4.03</td><td>6.51</td></tr>
+<tr><td>our megakernel</td><td>17.11</td><td>57.14</td><td>115.15</td><td>1.88</td><td>4.08</td><td>6.44</td></tr>
+<tr><td>roofline floor</td><td>9.28</td><td>37.95</td><td>78.13</td><td>1.06</td><td>1.54</td><td>3.16</td></tr>
+<tr><td>best over compile + Graphs</td><td>1.07×</td><td>1.28×</td><td>1.40×</td><td>1.27×</td><td>1.13×</td><td>1.15×</td></tr>
+</tbody>
+</table>
+</div>

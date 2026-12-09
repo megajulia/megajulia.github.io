@@ -1,0 +1,13 @@
+---
+---
+<figure>
+<div class="legend"><span><i class="lb"></i>our engine</span><span><i class="ls"></i>time saved vs. <code>torch.compile</code> + CUDA Graphs</span></div>
+<div class="bars">
+<div class="hb sv"><span class="hl">Julia-1, 128 tokens</span><span class="ht"><i style="width:11.2%"></i><u style="left:11.2%;width:5.3%"></u></span><span class="hv">−0.40 ms</span></div>
+<div class="hb sv"><span class="hl">Julia-1, 1024 tokens</span><span class="ht"><i style="width:25.3%"></i><u style="left:25.3%;width:11.6%"></u></span><span class="hv">−0.87 ms</span></div>
+<div class="hb sv"><span class="hl">GLiDE, 128 tokens</span><span class="ht"><i style="width:23.1%"></i><u style="left:23.1%;width:6.4%"></u></span><span class="hv">−0.48 ms</span></div>
+<div class="hb sv"><span class="hl">GLiDE, 1024 tokens</span><span class="ht"><i style="width:81.9%"></i><u style="left:81.9%;width:12.4%"></u></span><span class="hv">−0.93 ms</span></div>
+<div class="hb axis"><span></span><span class="ht"><em style="left:0.0%">0 ms</em><em style="left:26.7%">2 ms</em><em style="left:53.3%">4 ms</em><em style="left:80.0%">6 ms</em></span><span></span></div>
+</div>
+<figcaption>Absolute GPU time saved per forward pass on Ada-generation GPUs (Julia-1 on RTX 5000 Ada, GLiDE-0.4B on L40S). The saving stays between 0.4 and 0.9 ms regardless of model size.</figcaption>
+</figure>

@@ -1,0 +1,39 @@
+---
+---
+<figure class="hero">
+<div class="panels">
+<div class="panel">
+<div class="ph">128 tokens <span class="mut">(GPU ms)</span></div>
+<div class="hb b sm"><span class="hl">ONNX Runtime</span><span class="ht"><i style="width:100.0%"></i></span><span class="hv">6.57</span></div>
+<div class="hb b sm"><span class="hl">torch.compile + Graphs</span><span class="ht"><i style="width:61.0%"></i></span><span class="hv">4.01</span></div>
+<div class="hb b sm"><span class="hl">TensorRT</span><span class="ht"><i style="width:51.3%"></i></span><span class="hv">3.37</span></div>
+<div class="hb m sm"><span class="hl">our megakernel</span><span class="ht"><i style="width:58.1%"></i></span><span class="hv">3.82</span></div>
+<div class="hb o sm"><span class="hl">our per-step kernels</span><span class="ht"><i style="width:43.5%"></i></span><span class="hv">2.86</span></div>
+</div>
+<div class="panel">
+<div class="ph">256 tokens <span class="mut">(GPU ms)</span></div>
+<div class="hb b sm"><span class="hl">ONNX Runtime</span><span class="ht"><i style="width:100.0%"></i></span><span class="hv">12.07</span></div>
+<div class="hb b sm"><span class="hl">torch.compile + Graphs</span><span class="ht"><i style="width:54.5%"></i></span><span class="hv">6.58</span></div>
+<div class="hb b sm"><span class="hl">TensorRT</span><span class="ht"><i style="width:44.7%"></i></span><span class="hv">5.40</span></div>
+<div class="hb m sm"><span class="hl">our megakernel</span><span class="ht"><i style="width:49.0%"></i></span><span class="hv">5.92</span></div>
+<div class="hb o sm"><span class="hl">our per-step kernels</span><span class="ht"><i style="width:37.4%"></i></span><span class="hv">4.52</span></div>
+</div>
+<div class="panel">
+<div class="ph">512 tokens <span class="mut">(GPU ms)</span></div>
+<div class="hb b sm"><span class="hl">ONNX Runtime</span><span class="ht"><i style="width:100.0%"></i></span><span class="hv">30.70</span></div>
+<div class="hb b sm"><span class="hl">torch.compile + Graphs</span><span class="ht"><i style="width:38.3%"></i></span><span class="hv">11.77</span></div>
+<div class="hb b sm"><span class="hl">TensorRT</span><span class="ht"><i style="width:32.1%"></i></span><span class="hv">9.87</span></div>
+<div class="hb m sm"><span class="hl">our megakernel</span><span class="ht"><i style="width:35.9%"></i></span><span class="hv">11.03</span></div>
+<div class="hb o sm"><span class="hl">our per-step kernels</span><span class="ht"><i style="width:24.0%"></i></span><span class="hv">7.38</span></div>
+</div>
+<div class="panel">
+<div class="ph">1024 tokens <span class="mut">(GPU ms)</span></div>
+<div class="hb b sm"><span class="hl">ONNX Runtime</span><span class="ht"><i style="width:100.0%"></i></span><span class="hv">86.80</span></div>
+<div class="hb b sm"><span class="hl">torch.compile + Graphs</span><span class="ht"><i style="width:33.0%"></i></span><span class="hv">28.62</span></div>
+<div class="hb b sm"><span class="hl">TensorRT</span><span class="ht"><i style="width:22.6%"></i></span><span class="hv">19.58</span></div>
+<div class="hb m sm"><span class="hl">our megakernel</span><span class="ht"><i style="width:24.2%"></i></span><span class="hv">21.01</span></div>
+<div class="hb o sm"><span class="hl">our per-step kernels</span><span class="ht"><i style="width:15.1%"></i></span><span class="hv">13.15</span></div>
+</div>
+</div>
+<figcaption>Single-request GPU forward time on an RTX A500 laptop GPU (16 SMs, SM clock locked at 1005 MHz), all timed in one session. Each panel has its own linear scale. Our per-step kernels are fastest at every length; the single-launch megakernel trails both per-step and TensorRT.</figcaption>
+</figure>

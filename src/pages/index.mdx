@@ -1,0 +1,375 @@
+---
+layout: ../layouts/PaperLayout.astro
+title: "MegaJulia: Optimising Local Inference for Typed-Decision Encoders"
+description: "An optimised engine for CUDA GPUs written in Rust for typed-decision models like Julia-1 and GLiDE-0.4B."
+authors:
+  - "Aarnav Pai"
+  - "Kushagra Agrawal"
+  - "Ritvik Avula"
+affiliation: "IIIT Hyderabad"
+course: "Programming AI Accelerators"
+dateLabel: "December 2026"
+repoUrl: "https://github.com/kushagra1310/megaLaya"
+repoLabel: "github.com/kushagra1310/megaLaya"
+abstract: "An optimised engine for CUDA GPUs written in Rust for typed-decision models like Julia-1 and GLiDE-0.4B. MegaJulia compiles its own PTX kernels with <code>cuda-oxide</code>, fuses elementwise ops into GEMM epilogues, skips masked blocks in sliding-window attention, and cuts single-request latency past <code>torch.compile</code> and TensorRT across seven NVIDIA GPUs — while showing why a single-launch persistent megakernel wasn't actually the fastest path."
+---
+
+import Sidenote from '../components/Sidenote.astro';
+import TableOfContents from '../components/TableOfContents.astro';
+import HeroA500 from '../components/figures/HeroA500.astro';
+import JuliaArch from '../components/figures/JuliaArch.astro';
+import Roofline from '../components/figures/Roofline.astro';
+import LayerFusion from '../components/figures/LayerFusion.astro';
+import AttentionBlocks from '../components/figures/AttentionBlocks.astro';
+import AttentionBench from '../components/figures/AttentionBench.astro';
+import WindowAccuracy from '../components/figures/WindowAccuracy.astro';
+import Schedules from '../components/figures/Schedules.astro';
+import AdaAblation from '../components/figures/AdaAblation.astro';
+import LaunchesVsTime from '../components/figures/LaunchesVsTime.astro';
+import MegaVsPerStep from '../components/figures/MegaVsPerStep.astro';
+import ModelComparison from '../components/figures/ModelComparison.astro';
+import CpAsyncPipeline from '../components/figures/CpAsyncPipeline.astro';
+import GemmRewrite from '../components/figures/GemmRewrite.astro';
+import JuliaBeforeAfter from '../components/figures/JuliaBeforeAfter.astro';
+import L40sAutotuning from '../components/figures/L40sAutotuning.astro';
+import FourGpuSpeedups from '../components/figures/FourGpuSpeedups.astro';
+import GlideTable from '../components/figures/GlideTable.astro';
+import TimeSaved from '../components/figures/TimeSaved.astro';
+import BatchTradeoff from '../components/figures/BatchTradeoff.astro';
+import FourGpuBatching from '../components/figures/FourGpuBatching.astro';
+import DemoServing from '../components/figures/DemoServing.astro';
+import RopeDrift from '../components/figures/RopeDrift.astro';
+
+Calling a hosted typed-decision API like Jev puts around 40 ms of network latency in front of a job that only needs about half a millisecond of GPU math. Typed-decision models don't generate text; they encode a question, a list of options, and some context in one pass, then score each option directly. [Julia-1](https://huggingface.co/SupersonicLabs/Julia-1) is an open-weights version with roughly the same accuracy (144.3M parameters on a ModernBERT backbone) that fits on any consumer GPU.<Sidenote>Julia-1 reports 73.15% on the `typed-decisions` test split vs. Jev's 72.70%. Running Julia-1's official PyTorch runtime locally, we got 72.85% (1,457 of 2,000 questions). All benchmark scripts and harnesses live in [megaLaya](https://github.com/kushagra1310/megaLaya), and the Rust CUDA engine is its `kernels/julia-cuda` submodule.</Sidenote>
+
+Running it locally should've been fast. Instead, Julia-1's default PyTorch runtime took 23.2 ms per request on an RTX 2080 Ti, roughly 40× slower than the card's compute floor.
+
+So we wrote MegaJulia, a custom inference engine in Rust that compiles its own PTX kernels with `cuda-oxide`, and timed it across seven NVIDIA GPUs from a 4 GB laptop RTX A500 up to a datacenter L40S and an RTX PRO 5000 Blackwell. On the A500, our final engine beats `torch.compile` with CUDA Graphs by 1.4–2.2× and FP16 TensorRT by 1.2–1.5×, while staying inside our FP32 accuracy gate.
+
+We named the project MegaJulia because we were sure cramming the whole model into one persistent megakernel launch would be the big win. We built that megakernel, and it works. It also lost to our regular per-step kernels on almost every benchmark. Most of the actual speedup came from boring engineering: fusing epilogues into the GEMMs, skipping masked blocks in sliding-window attention, and rewriting our GEMM main loop when we scaled to a bigger model.
+
+<HeroA500 />
+
+<TableOfContents />
+
+<h2 id="problem">The model and the baseline bottleneck</h2>
+
+Julia-1 packs the question, the candidate options, and the context into one token sequence, placing a `[MASK]` token before each option. An embedding lookup reads one row per token from a 256,000 × 384 table. Then the sequence goes through 22 ModernBERT encoder layers: hidden size 384, 6 attention heads of dimension 64, RoPE, and a GeGLU MLP of width 1152. Eight layers use global attention; the other 14 use sliding-window attention with a radius of ±64 tokens. At the end, a 2-layer transformer decision head pools the hidden states at the `[MASK]` positions and outputs one score per option.
+
+<JuliaArch />
+
+How fast can this run in theory? On our RTX 2080 Ti, we measured 51.5 TFLOP/s for FP16 tensor-core GEMMs and 527 GB/s of DRAM bandwidth, which puts the ridge point at 98 FLOP/byte. A typical 300-token request does 28.92 GFLOP over 91.65 MB of weights: 316 FLOP/byte.<Sidenote>At batch size 1, arithmetic intensity scales roughly as *N* FLOP/byte for *N* tokens, so past ~100 tokens Julia-1 is compute-bound on every GPU we tested.</Sidenote> That puts the workload well to the right of the ridge, with a compute floor of 0.561 ms vs. a memory floor of 0.174 ms.
+
+<Roofline />
+
+Opening the Nsight Systems trace of Hugging Face's eager path was grim: about 800 tiny kernels per forward pass, separated by huge idle gaps while Python queued the next launch. Because the default runtime stores weights in FP32 and runs under autocast, 462 of those 800 kernels at 128 tokens were just casting FP32 weights to BF16 (or FP16 on Turing) on every single call, burning 47% of GPU time on casts. Eager latency barely even moved with sequence length on the 2080 Ti: 20.80 ms at 128 tokens, 21.16 ms at 512, and 22.70 ms at 1024. The GPU wasn't busy; it was waiting on Python.
+
+Capturing those same 800 kernels in a CUDA Graph immediately dropped 2080 Ti end-to-end latency from 23.2 ms to 6.28 ms (3.7×). Turning on `torch.compile` in max-autotune mode with CUDA Graphs went much further, down to 1.24 ms at 128 tokens and 2.77 ms at 1024 tokens on an RTX 5000 Ada. Beating eager PyTorch is trivial, so we used `torch.compile` + CUDA Graphs and TensorRT as our real targets.
+
+<h2 id="measurement">Measurement setup and laptop pitfalls</h2>
+
+Every timing number in this post comes from one Python harness, `megalaya.forward.bench`. For each backend and shape, we run 20 warm-up iterations and 200 timed iterations with CUDA events around the forward pass, then take the median and a 2,000-sample bootstrap 95% CI. CPU tokenization stays out of forward-pass timings and only counts in end-to-end runs over the 2,000 questions of `typed-decisions` (mean 293 tokens, median 308, p90 396, max 607).
+
+Halfway through benchmarking on our RTX A500 laptop GPU, our persistent kernel suddenly looked 35% slower than the night before. Turns out `nvidia-smi -pl` isn't supported on that card; Linux's ACPI platform profile controls the GPU power cap. In `balanced` mode, the A500 silently caps at 20 W instead of 30 W. Worse, persistent kernels draw slightly more power per unit of work than per-step kernels, so they throttled harder under the 20 W cap and looked artificially slow. Switching to `performance` mode (30 W) and locking the SM clock to a frequency the laptop could actually hold (1005 MHz for Julia-1, 600 MHz for GLiDE-0.4B) made timings repeat to within 0.01 ms.
+
+Two other quirks threw off early runs. Back-to-back runs heated the laptop from 72 °C to 81 °C, so whatever backend ran last got worse boost clocks; we now log NVML clocks, power, temperature, and throttle bitmasks on every row, cool down to 70 °C between shapes, and only compare numbers from the same session. On our university cluster, another student's job on the same GPU quietly poisoned an early run, so our runner refuses to start if any other process is on the device.
+
+We don't time a backend until it passes a correctness gate against exact FP32. We can't diff directly against PyTorch's BF16 output because PyTorch's own BF16 probabilities drift up to 0.25 from FP32. Instead, a backend passes if it's no more than 0.05 worse in probability error (and within 2 points in top-1 agreement) than PyTorch's runtime relative to FP32, and every path gets checked on all 2,000 test questions.
+
+In total we ran the suite on seven GPUs across four generations: RTX 2080 Ti (Turing), RTX A500 Laptop (Ampere, 16 SMs), RTX 4070 Laptop (Ada, 36 SMs), RTX 5070 Laptop, RTX 5000 Ada (100 SMs), L40S (Ada, 142 SMs), and RTX PRO 5000 Blackwell (110 SMs).
+
+<h2 id="architecture">Engine structure in Rust</h2>
+
+Before touching CUDA, we wrote a CPU engine in Rust ([`julia-rs`](https://github.com/arnu515/julia-rs)) with hand-written AVX2 and AVX-VNNI kernels. It runs a Julia-1 request in 68 ms on a 6-core laptop CPU, gave us an exact FP32 reference, and handles checkpoint loading and tokenization.
+
+For the GPU engine ([`julia-cuda`](https://github.com/arnu515/julia-cuda)), we stayed in Rust: device kernels compiled to PTX via [`cuda-oxide`](https://github.com/NVIDIA/cuda-rust) and host code using [`cudarc`](https://github.com/coreylowman/cudarc).<Sidenote>Const generics for tile shapes and bounds-checked slices in debug builds were nice; writing raw `ptx_asm!` by hand for `mma.sync`, `cp.async`, and GPU-scope fences was less fun. We also had to upgrade from Nsight Compute 2022.4 to 2026.3 because 2022.4 couldn't profile our Rust-generated PTX at all.</Sidenote> We compile separate PTX tiers per architecture (`sm_75`, `sm_80`, `sm_89`, `sm_120`) and expose a small C library (`libjulia_cuda-sm_<tier>.so`) loaded through `ctypes` in Python. It attaches to PyTorch's primary CUDA context on the default stream, so our harness times both PyTorch and our kernels with the exact same CUDA event code. Weights are converted to FP16 and permuted once at load time.
+
+<h2 id="fusion">Fusing elementwise ops into the GEMMs</h2>
+
+In a standard transformer layer, every small op between the matrix multiplies — LayerNorm, RoPE, GeGLU, residual add — launches its own kernel and round-trips activations through global memory. In `julia-cuda`, none of those standalone kernels exist. An encoder layer is just five kernels: four GEMMs (`qkv`, `wo`, `wi`, `wo_mlp`) and attention. Everything else runs inside the adjacent GEMM's epilogue while the output accumulators are still in registers.
+
+<LayerFusion />
+
+### Folding LayerNorm into the next GEMM
+
+ModernBERT uses bias-free LayerNorm, which lets us rewrite LayerNorm followed by a linear layer so the GEMM multiplies the unnormalized residual stream *x* directly:
+
+<p class="eq"><i>LN</i>(<i>x</i>)·<i>W</i><sup>T</sup> = <i>r</i> · (<i>x</i>·<i>W′</i><sup>T</sup> − <i>μ</i> · colsum),    <i>W′</i> = <i>W</i>·diag(<i>γ</i>),    colsum<sub><i>j</i></sub> = Σ<sub><i>k</i></sub> <i>W′</i><sub><i>jk</i></sub></p>
+
+Here *μ* is the row mean and *r* = 1/√(var + ε) is the reciprocal standard deviation. We fold *γ* into *W′* and precompute `colsum` once at load time. One gotcha: you have to sum `colsum` from the FP16-rounded *W′*, not the original FP32 weights. Otherwise *μ* · `colsum` won't cleanly cancel the mean term coming out of the tensor cores.
+
+```rust
+/// Fold a bias-free input LayerNorm (weights γ) into a linear layer
+/// so the GEMM can run directly on the raw residual stream:
+///
+///   LN(x) · Wᵀ = r · (x · W'ᵀ - μ · colsum)
+///   W' = W · diag(γ),  colsum[j] = Σₖ W'[j, k]
+///
+/// μ and r = 1 / √(var + ε) come from the previous GEMM's epilogue.
+pub fn fold_layernorm(w: &[f32], gamma: &[f32]) -> FoldedLinear {
+    let k = gamma.len();
+    let w: Vec<f16> = w
+        .chunks_exact(k)
+        .flat_map(|row| {
+            row.iter().zip(gamma).map(|(&w, &g)| f16::from_f32(w * g))
+        })
+        .collect();
+    // Sum the rounded f16 weights so μ · colsum cancels the mean term
+    // in x · W'ᵀ as the tensor cores actually compute it.
+    let colsum = w
+        .chunks_exact(k)
+        .map(|row| row.iter().map(|&w| f64::from(w)).sum::<f64>() as f32)
+        .collect();
+    FoldedLinear { w, colsum }
+}
+```
+
+The row stats *μ* and *r* come from the previous GEMM. When `wo` or `wo_mlp` adds its output into the residual stream in its epilogue, it accumulates Σ*x* and Σ*x*² per row into a tiny buffer of two floats per token. The next GEMM reads those two floats and applies LayerNorm with one FMA per output element.
+
+### Weight layout for RoPE and GeGLU
+
+To keep RoPE and GeGLU free of cross-thread shuffles, we permute the weight rows once at load time. In `Wqkv`, every pair of Q or K dimensions that RoPE rotates together lands in the same thread's accumulators. In `Wi`, we interleave the gate and value rows so each thread holds both halves of a GeGLU pair, computes `gelu(gate) * val` in registers, and writes out the 1,152-wide result directly without ever storing the 2,304-wide intermediate. In the decision head, the last transformer layer only runs on the `[MASK]` rows.
+
+The GEMMs store inputs and weights in FP16 and accumulate in FP32 using `mma.sync` fed by `ldmatrix` from swizzled shared memory.<Sidenote>Each 16-byte chunk *c* of row *r* sits at chunk *c* ⊕ ((*r* / 2) mod 4), spreading the 8 rows read by a single `ldmatrix` across 8 bank groups with zero bank conflicts.</Sidenote> On the RTX 2080 Ti at 293 tokens, one layer's four matrix multiplies take 58.3 µs fused, compared to 65.1 µs for cuBLAS plus separate elementwise kernels and 67.6 µs for our own kernels with epilogues split out. Turn epilogue fusion off and the whole engine slows down by 14–20%.
+
+<h2 id="attention">Sliding-window FlashAttention-2</h2>
+
+Our attention kernel follows FlashAttention-2. Each block handles 64 query rows of one head, streams keys and values through shared memory in 64-token tiles, and keeps the online softmax max and sum in FP32 registers so the *N* × *N* score matrix never hits global memory. Keeping scores and softmax in FP32 also keeps our numerical error 3–5× lower than eager PyTorch, which rounds scores to BF16 before softmax.
+
+Fourteen of Julia-1's 22 layers only attend within ±64 tokens. Hugging Face's default path passes a dense mask to SDPA, which still computes every masked-out tile. Our kernel restricts each query block's key loop to the tiles that intersect its window: at 1024 tokens, a local layer visits 46 of 256 blocks instead of all 256.
+
+<AttentionBlocks />
+
+At 1024 tokens on the A500, Hugging Face's dense-masked SDPA takes 347.1 µs for a global layer and 345.1 µs for a windowed layer — basically identical, since it computes the masked tiles anyway. FlexAttention skips them and drops from 186.4 µs to 115.7 µs (1.6×). Our kernel takes 80.3 µs for global layers and 38.2 µs for sliding-window layers, a 2.1× cut.<Sidenote>Part of the gap against PyTorch's attention kernels at short lengths comes from measuring our kernel inside the engine's forward pass (no Python dispatch overhead) vs. standalone PyTorch calls.</Sidenote>
+
+<AttentionBench />
+
+Could we shrink the ±64 window at inference time for extra speed, or widen it for better accuracy? No. Running the same checkpoint on all 2,000 test questions while varying only the local window radius showed accuracy peaking right at the trained ±64 setting (72.5%). Shrinking to ±16 dropped it to 62.3%. Widening it was even worse — making all layers global cratered accuracy to 41.5%, because those 14 layers were never trained to attend across long distances. Against all-global attention, the trained ±64 window already saves 12% of total forward time at 1024 tokens, and shrinking it further buys almost nothing because GEMMs dominate.
+
+<WindowAccuracy />
+
+<h2 id="megakernel">Per-step, layer kernel, and megakernel</h2>
+
+Our engine runs the same device functions in three different schedules. The per-step path launches each step separately: 125 launches per request (embedding, 5 steps × 22 layers, and the head). The persistent layer kernel runs each encoder layer as one cooperative launch with 2 resident blocks per SM striding over the five phases, separated by grid-wide barriers, cutting launch count to 37. The megakernel puts the embedding and all 22 layers into a single cooperative launch (15 launches with the head separate, or 1 launch with `--mega-head`).
+
+<Schedules />
+
+Our grid barrier is a monotonic counter in global memory. Thread 0 of each block increments it with a GPU-scope release atomic and spins until it reaches the running target, so we never have to reset it between phases. On GLiDE builds, spinning blocks hammered L2 hard enough to steal power budget on the A500 laptop, so adding a 100 ns `nanosleep` inside the poll loop cut layer-kernel latency at 512 tokens by ~3%.
+
+```rust
+/// Grid-wide barrier: every block adds 1 to `bar` and waits until the
+/// monotonic counter reaches `target` (no reset needed between phases).
+pub unsafe fn grid_sync(bar: *mut u32, target: u32) {
+    thread::sync_threads();
+    if thread::threadIdx_x() == 0 {
+        ptx_asm!("fence.acq_rel.gpu;", clobber("memory"));
+        ptx_asm!("red.release.gpu.global.add.u32 [%0], 1;",
+                 in("l") bar, clobber("memory"));
+        let mut seen: u32;
+        loop {
+            ptx_asm!("ld.acquire.gpu.global.u32 %0, [%1];",
+                     out("=r") seen, in("l") bar, clobber("memory"));
+            if seen.wrapping_sub(target) as i32 >= 0 {
+                break;
+            }
+            // Back off on GLiDE builds so spinning blocks don't burn L2
+            // traffic and steal power from the SM clock on laptop GPUs.
+            #[cfg(feature = "glide")]
+            ptx_asm!("nanosleep.u32 100;", clobber("memory"));
+        }
+        ptx_asm!("fence.acq_rel.gpu;", clobber("memory"));
+    }
+    thread::sync_threads();
+}
+```
+
+Here's the full ablation ladder on the RTX 5000 Ada. Launch count barely moves the needle once PyTorch is out of the picture:
+
+<AdaAblation />
+
+CUDA Graphs gave PyTorch 5.9× at 128 tokens; adding `torch.compile` brought it to 9.5×. Our fused per-step kernels added another 1.31× at 128 tokens and 1.46× at 1024 tokens. Collapsing 125 launches down to 1? That saved 0.11 ms (12%) at 128 tokens and made 1024 tokens 10% slower, going from 1.90 ms to 2.10 ms.
+
+<LaunchesVsTime />
+
+Megakernels like Hazy Research's Llama-1B work target single-token LLM decoding, where every op is a tiny memory-bound matvec and launch gaps dominate. A 128–1024 token encoder is the opposite problem:
+
+1. Queued launches overlap with execution and only leave ~1.5–2 µs of idle gap. Comparing our megakernel directly to the layer kernel (same phases and tiles, just 22 fewer launches) put those 22 boundaries at 0.04–0.08 ms total, at most 6% at 128 tokens.
+2. Grid barriers aren't free either. Every phase inside a persistent kernel still ends in a ~0.7–1 µs global barrier where every SM stalls waiting for the slowest block.
+3. Compiling GEMMs and attention into one persistent kernel forces a single block size, register limit, and shared-memory budget across all phases. On GLiDE, that pinned the persistent kernels to smaller 4-warp tiles and spilled registers, making their GEMMs 10–12% slower.
+4. Newer GPUs keep shrinking the launch gap. In Nsight Systems at 512 tokens, the RTX PRO 5000 Blackwell had half the idle time per launch of the RTX 5000 Ada (0.7 µs vs. 1.4 µs), while the megakernel's barrier and register penalties didn't budge. On Blackwell, per-step kernels won even at 128 tokens.
+
+<MegaVsPerStep />
+
+<h2 id="glide">Porting to GLiDE-0.4B and rewriting the GEMMs</h2>
+
+Julia-1 is small enough that cutting framework overhead hides a lot of sins. What happens when the model gets 2.8× bigger and the GEMMs dominate? To find out, we ported the engine to [GLiDE-0.4B](https://huggingface.co/fastino/GLiDE-0.4B), an Ettin-400M ModernBERT encoder with 28 layers and hidden size 1024.
+
+<ModelComparison />
+
+The encoder port was mostly compile-time constants behind a Cargo feature flag plus one kernel for GLiDE's 255-way readout head. One FP16 range snag did show up: GLiDE's residual stream spikes to 41,056 on a single channel, 63% of FP16's max finite value of 65,504. To stay safely away from overflow at zero runtime cost, we folded a ¼ scale into every weight matrix that writes to the residual stream. Every consumer except layer 0's `qkv` begins with a LayerNorm that divides the ¼ right back out; for layer 0's `qkv`, we pre-multiplied its weights by 4.
+
+Our first GLiDE build was numerically right and embarrassingly slow: 34 ms per question vs. 31 ms for PyTorch BF16 on the A500. Two bad assumptions bit us at once. Our tile heuristic — fitted for Julia-1's narrow 384-wide layers — picked 32-row tiles for GLiDE's 2.7× wider matrices, taking 32.8 ms at 128 tokens. Worse, our original GEMM main loop was written for Turing: two shared-memory stages loaded through registers. On GLiDE's bigger matrices, cuBLAS was simply much faster.
+
+### CUTLASS-style multistage GEMM main loop
+
+Ampere (`sm_80`) and newer GPUs support `cp.async`, which copies 16-byte chunks straight from global memory into shared memory without burning registers. We rebuilt our GEMM main loop along CUTLASS lines with a 3- to 4-stage `cp.async` pipeline and fragment double buffering inside each *K* step. While the tensor cores run MMA on stage *k*, two later stages are already in flight from global memory, with a single `__syncthreads()` per *K* step:
+
+<CpAsyncPipeline />
+
+```rust
+// Multistage cp.async main loop (abridged from gemm::mainloop):
+// keeps ST - 1 K-steps in flight from global -> shared memory,
+// with fragment double buffering inside each K step.
+let mut s = 0;
+while s < ST - 1 {
+    issue(&d, (kt0 + s) * BK, a_sh + s * ab, w_sh + s * wb);
+    cp_commit();
+    s += 1;
+}
+let (mut rd, mut wr) = (0, ST - 1);
+cp_wait(ST - 2);
+thread::sync_threads();
+let mut f0 = load_frag(a_sh, w_sh, &d, 0); // step 0, first k16 half
+
+let mut kt = kt0;
+while kt < kt1 {
+    let f1 = load_frag(a_sh + rd * ab, w_sh + rd * wb, &d, 1);
+    if kt + ST - 1 < kt1 {
+        issue(&d, (kt + ST - 1) * BK, a_sh + wr * ab, w_sh + wr * wb);
+    }
+    cp_commit();
+    mma_frag(acc, &f0);     // tensor cores on first half
+    cp_wait(ST - 2);        // wait for next stage to land
+    thread::sync_threads(); // single barrier per K step
+    rd = (rd + 1) % ST;
+    wr = (wr + 1) % ST;
+    // prefetch next step's first half while running this step's second half
+    f0 = load_frag(a_sh + rd * ab, w_sh + rd * wb, &d, 0);
+    mma_frag(acc, &f1);
+    kt += 1;
+}
+```
+
+On top of the new pipeline, we added seven tile shapes from 32×64 up to 256×128, plus split-K.<Sidenote>We stopped at 256×128 (the same ceiling cuBLAS uses on these GPUs) because 256×256 blows past per-thread accumulator register limits and nearly fills shared memory. At 1024 tokens, 256×128 already produces only 32 tiles across 142 SMs on an L40S.</Sidenote> Measured as individual A/B ablations on GLiDE's four layer GEMMs (A500 at 600 MHz), here's what each piece bought us:
+
+- Moving to a 4-stage `cp.async` pipeline cut 128-token GEMM time by 10–20% (1.1–1.25×).
+- Fragment double buffering dropped 128 tokens from 638 to 570 µs (1.12×) and 512 tokens from 1,843 to 1,775 µs (1.04×).
+- Adding 128×128 and 256×128 tiles with a per-SM work rule gave the biggest jump: 256 tokens dropped from 1,340 to 1,014 µs (1.32×), 512 tokens from 2,329 to 1,785 µs (1.30×), and 1024 tokens from 5.48 ms down to 3.59 ms (1.53×) — right on top of cuBLAS (3.52–3.62 ms) while keeping all our fused epilogues.
+
+<GemmRewrite />
+
+Since Julia-1 shares the exact same GEMM library, rebuilding Julia-1 with the new main loop immediately cut its per-step latency on the A500 by 10–30%. Before the rewrite, the megakernel had been Julia-1's fastest path at 128 tokens and only tied `torch.compile` + CUDA Graphs. Afterward, per-step won at every length by 1.33–2.13×:
+
+<JuliaBeforeAfter />
+
+<h2 id="autotuning">Per-GPU autotuning</h2>
+
+Then we moved the GLiDE build to a 142-SM L40S, and our per-step path lost to PyTorch at 256 and 512 tokens. Our tile heuristic had been fitted on the 16-SM A500, and tile shapes that pack cleanly onto 16 SMs leave 142 SMs with a mostly empty tail wave.
+
+Rather than keep hand-fitting cost models for every GPU, we wrote a brute-force first-load autotuner, `Engine::tune`. On the first run on a machine, it times every tile and split-K configuration for each of the four layer GEMMs across 15 row counts (64 to 8,192). If a measured config beats the built-in heuristic by at least 3% — keeping noise from swapping tied configs — it saves the winner to a per-GPU cache. The sweep takes 34–47 seconds once per machine.
+
+```rust
+/// Row counts benchmarked by `Engine::tune` (filtered to buffer capacity).
+pub const ROWS: [usize; 15] = [
+    64, 128, 192, 256, 384, 512, 640, 768,
+    1024, 1536, 2048, 3072, 4096, 6144, 8192,
+];
+
+/// Minimum relative speedup required to override the built-in heuristic.
+pub const MARGIN: f64 = 0.03;
+
+pub fn choose(m: usize, n: usize, k: usize, sms: usize) -> Config {
+    if let Some(cfg) = crate::tune::lookup(m, n, k, sms) {
+        return cfg;
+    }
+    if cfg!(feature = "glide") {
+        return choose_glide(m, n, k, sms);
+    }
+    // ...fallback rules for Julia-1
+}
+```
+
+On the L40S, autotuning cut GLiDE's latency by 20% at 256 and 512 tokens, flipping both into clean wins over `torch.compile` + CUDA Graphs. Even on the A500 where we'd fitted the original rules, it still cut 1024-token latency by 10% (110.6 down to 99.0 ms).
+
+<L40sAutotuning />
+
+That 2% regression at 1024 tokens on the L40S is a subtle power-cap artifact. `Engine::tune` benchmarks each GEMM in short isolated bursts at full boost clock, whereas a full 28-layer forward pass at 1024 tokens runs long enough to hit the L40S's power cap and clock down slightly. Fixing that means tuning over full forward passes under steady-state power instead of cold microbenchmarks; we just didn't get around to wiring that up before the final eval.
+
+<h2 id="results">Cross-GPU numbers, TensorRT, and batching</h2>
+
+### Julia-1 across four GPUs
+
+On the four GPUs where we ran the complete PyTorch baseline set, our fastest path beat `torch.compile` + CUDA Graphs by 1.33–1.78× from 512 tokens up, even on the mid-November build before our GEMM rewrite.
+
+<FourGpuSpeedups />
+
+### TensorRT and ONNX Runtime
+
+To make sure we weren't just beating PyTorch, we exported Julia-1 to ONNX per input shape and benchmarked ONNX Runtime (CUDA backend, all graph optimizations, CUDA Graph replay) and strongly typed FP16 TensorRT.<Sidenote>Getting a clean ONNX export took three workarounds: keeping the 256,000 × 384 embedding table as a separate lookup inside the timed call so each exported shape doesn't bloat by ~400 MB, turning off PyTorch's fused transformer fast path (no ONNX export), and keeping LayerNorm and softmax in FP32 — casting them to FP16 pushed TensorRT's probabilities 0.50 away from FP32 and failed our correctness gate.</Sidenote>
+
+TensorRT was easily our toughest baseline, running 1.2–1.5× faster than `torch.compile` + CUDA Graphs. Our per-step kernels still beat TensorRT by 1.18–1.49× at batch size 1, and the gap widened with sequence length. At batch size 5, the lead held: 8.20 vs. 9.99 ms at 128 tokens, and 62.55 vs. 89.82 ms at 1024 tokens. ONNX Runtime trailed even `torch.compile` + CUDA Graphs at every length, scaling roughly quadratically — almost certainly running dense attention on the sliding-window layers.
+
+### GLiDE-0.4B and why the relative speedup shrinks
+
+<GlideTable />
+
+Our per-step kernels still beat `torch.compile` + CUDA Graphs at every length on GLiDE-0.4B, but by 1.07–1.40× instead of Julia-1's 1.33–1.78×. Plot absolute milliseconds saved instead of speedup ratios and the reason jumps out: we're removing a mostly fixed 0.4–0.9 ms per forward pass on both models. On Julia-1, 0.87 ms is a third of the forward pass. On GLiDE-0.4B, which does 7.5× more math per token in big GEMMs where cuBLAS is already fast, 0.93 ms is only 13% of the total.
+
+<TimeSaved />
+
+### Throughput with unpadded batching
+
+A single 300-token request leaves most of a big GPU idle. With `--batch-rows N`, our engine concatenates consecutive requests into one unpadded stream of rows and runs one forward pass over all of them. Embeddings, LayerNorms, and GEMMs work row by row and don't care; RoPE resets position indices at each request boundary, and attention clips each query row's key range to its own request.
+
+<BatchTradeoff />
+
+The bigger the GPU, the more unpadded batching pays off — from 1.5× on the 16-SM A500 up to 3.4× on the 142-SM L40S, where amortized GPU time drops from 0.908 ms to 0.264 ms per request. Under batching, per-step kernels also beat the layer kernel by 6–10%, and accuracy stays right at 1,450–1,452 of 2,000 questions across every run.
+
+<FourGpuBatching />
+
+<h2 id="application">Serving behind GLiDE's HTTP API</h2>
+
+To see if any of this survives contact with an actual HTTP server, we subclassed `glide.Glide` and swapped out a single method, `_logits`, with our `libglide_cuda` call. Prompt formatting, tokenization, truncation up to 7,999 tokens, softmax, and GLiDE's HTTP server (`POST /v1/systemone`) stayed untouched. PyTorch never even creates a CUDA context.
+
+We wrote a support-ticket triage client with 32 synthetic tickets, asking seven typed questions per ticket: routing team, intent, priority, sentiment, escalate today, churn risk, and whether a help-center article covers it. Packing all seven questions (~2,000 tokens total) into one concatenated forward pass cut GPU time per ticket from 146 ms to 87 ms on the RTX A500. Over HTTP, median latency dropped from 173.9 ms to 90.4 ms (1.92×), and throughput rose from 5.5 to 10.7 tickets/sec.
+
+<DemoServing />
+
+Out of 224 total answers, 223 matched. The lone mismatch was ticket `T-1009`, where sentiment was a coin flip (`angry` 0.492 vs. `frustrated` 0.491) — and when we checked exact FP32, FP32 agreed with us, not GLiDE's runtime.
+
+Digging in turned up a subtle bug in GLiDE's own loader. Calling `.to(torch.bfloat16)` on the model also casts PyTorch's non-parameter buffers, including the RoPE `inv_freq` table. Rounding RoPE's base frequencies to BF16 introduces up to 0.32% error, and because rotation angle multiplies frequency by token position, the phase error compounds linearly with length. On long support threads up to 8,000 tokens, GLiDE's BF16 runtime drifted up to 0.18 in max logit error against exact FP32. Our engine computes RoPE frequencies in FP32 on the fly and stayed under 0.014 across all 252 questions in `check.py` (spanning 139 to 7,999 tokens) and under 0.004 on the long-thread sweep.
+
+<RopeDrift />
+
+<h2 id="dead-ends">Ideas we tried and reverted</h2>
+
+We timed every candidate change in alternating A/B rounds over all 2,000 questions and threw out anything that didn't hold up:
+
+- We were sure prefetching the next layer's weights into L2 before each barrier would help; it was right in our original design doc. Instead it slowed the layer kernel by 2–4% and the megakernel by 6–7% on the 2080 Ti (and sat inside noise on Blackwell), almost certainly because prefetches fought the active layer for memory bandwidth.
+- We planned to replace grid barriers with per-tile dependency counters so consecutive phases could overlap. Once profiling showed the barriers only cost ~1 µs while register pressure was the real problem, we dropped it.
+- Inner-loop micro-tweaks on the 2080 Ti went nowhere: keeping two *K* steps of loads in flight with a second register set swung −2.4% to +4.4% depending on path, explicit `ld.global` / `st.shared` PTX stayed within ±0.6%, and splitting each tile across two 4-warp groups gave zero gain. On GeForce Turing cards, FP32-accumulated tensor-core MMA runs at half the FP16-accumulated rate (53.8 vs. 107.6 TFLOP/s theoretical peak on the 2080 Ti), and our GEMMs were already near that ceiling on longer inputs.
+- FP16 accumulation inside each *K* step shaved 2.5% off per-step latency, but flipped 5 of the 2,000 answers and failed our correctness gate.
+- Giving `qkv` a 128×128 tile inside the persistent kernels spilled registers in the epilogue and made GLiDE's layer kernel 3.6% slower (117.0 to 121.3 ms at 1024 tokens).
+
+<h2 id="takeaways">Takeaways</h2>
+
+If you're thinking about writing custom CUDA kernels for a small or medium encoder, don't start by trying to beat eager PyTorch. `torch.compile` + CUDA Graphs already gets 9.5× of that in two lines of code, and TensorRT gets another 1.2–1.5×. Measure against those first so you know what's actually left on the table.
+
+Don't assume a megakernel will beat per-step launches, either. On a compute-bound encoder, queued launches are cheap (1–2 µs, or 0.7 µs on Blackwell), while cramming GEMMs and attention into one persistent kernel starves the GEMMs of registers and tile shapes. Almost all of our lead over TensorRT and `torch.compile` came from fusing elementwise ops into GEMM epilogues and skipping masked attention blocks, not from killing kernel launches. And once you scale past ~150M parameters, the fixed 0.4–0.9 ms of framework overhead stops dominating — at that point, either your GEMM main loop matches cuBLAS and autotunes per GPU, or you'll lose to PyTorch.
+
+Half of our early "wins" turned out to be thermal drift or laptop power caps. Locking clocks, checking ACPI power profiles, logging NVML throttle flags, and gating every run on an exact FP32 check saved us more time than any kernel trick.
+
+Two gaps still bug us. At 128 tokens, our per-step path still has ~10% idle time that wrapping it in a CUDA Graph would eliminate without paying persistent-kernel register limits, and our GEMMs only pull ~70% of the L40S's memory bandwidth at 128 tokens — which is exactly what Stream-K is built to fix. Beyond that, whole-pass autotuning under steady-state power and FP8 weights on Ada/Blackwell are the obvious next experiments.
+
+<h2 id="references">References</h2>
+
+- Simon Boehm, [How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog](https://siboehm.com/articles/22/CUDA-MMM).
+- Tri Dao et al., [FlashAttention](https://arxiv.org/abs/2205.14135), and Tri Dao, [FlashAttention-2](https://arxiv.org/abs/2307.08691).
+- NVIDIA, [CUTLASS](https://github.com/NVIDIA/cutlass).
+- Muhammad Osama et al., [Stream-K: Work-centric Parallel Decomposition for Dense Matrix-Matrix Multiplication on the GPU](https://arxiv.org/abs/2301.03598).
+- Hazy Research, [Look Ma, No Bubbles! Designing a Low-Latency Megakernel for Llama-1B](https://hazyresearch.stanford.edu/blog/2025-05-27-no-bubbles), and [Mirage Persistent Kernel](https://github.com/mirage-project/mirage).
+- Kshitij Gupta, Jeff A. Stuart, and John D. Owens, [A Study of Persistent Threads Style GPU Programming for GPGPU Workloads](https://doi.org/10.1109/InPar.2012.6339596) (2012).
+- Jason Ansel et al., [PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation](https://doi.org/10.1145/3620665.3640366) (ASPLOS 2024).
+- Benjamin Warner et al., [ModernBERT](https://arxiv.org/abs/2412.13663).
+- Rust GPU tooling: [cuda-oxide](https://github.com/NVIDIA/cuda-rust) and [cudarc](https://github.com/coreylowman/cudarc).
+- Models and dataset: [Julia-1](https://huggingface.co/SupersonicLabs/Julia-1), [GLiDE-0.4B](https://huggingface.co/fastino/GLiDE-0.4B), and [typed-decisions](https://huggingface.co/datasets/LocalLLaMA/typed-decisions).

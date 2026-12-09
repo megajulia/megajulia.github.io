@@ -1,0 +1,33 @@
+---
+---
+<figure>
+<div class="scroll">
+<svg aria-label="Batching latency vs throughput curve on RTX 2080 Ti showing a sweet spot around 4,096 rows" role="img" style="min-width:540px" viewbox="0 0 640 310">
+<line class="hair" x1="76.0" x2="76.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="76.0" y="270.0">0</text>
+<line class="hair" x1="165.0" x2="165.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="165.0" y="270.0">5</text>
+<line class="hair" x1="254.0" x2="254.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="254.0" y="270.0">10</text>
+<line class="hair" x1="343.0" x2="343.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="343.0" y="270.0">15</text>
+<line class="hair" x1="432.0" x2="432.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="432.0" y="270.0">20</text>
+<line class="hair" x1="521.0" x2="521.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="521.0" y="270.0">25</text>
+<line class="hair" x1="610.0" x2="610.0" y1="22" y2="252"></line><text class="halo" text-anchor="middle" x="610.0" y="270.0">30</text>
+<line class="hair" x1="76" x2="610" y1="252.0" y2="252.0"></line><text class="halo" text-anchor="end" x="68.0" y="256.0">0</text>
+<line class="hair" x1="76" x2="610" y1="206.0" y2="206.0"></line><text class="halo" text-anchor="end" x="68.0" y="210.0">250</text>
+<line class="hair" x1="76" x2="610" y1="160.0" y2="160.0"></line><text class="halo" text-anchor="end" x="68.0" y="164.0">500</text>
+<line class="hair" x1="76" x2="610" y1="114.0" y2="114.0"></line><text class="halo" text-anchor="end" x="68.0" y="118.0">750</text>
+<line class="hair" x1="76" x2="610" y1="68.0" y2="68.0"></line><text class="halo" text-anchor="end" x="68.0" y="72.0">1,000</text>
+<line class="hair" x1="76" x2="610" y1="22.0" y2="22.0"></line><text class="halo" text-anchor="end" x="68.0" y="26.0">1,250</text>
+<text class="halo" text-anchor="middle" x="343.0" y="294.0">GPU ms per batch (wait once the batch starts)</text>
+<text class="halo" text-anchor="middle" transform="rotate(-90 18 137.0)" x="18.0" y="137.0">requests per second</text>
+<polyline class="acc-s" points="109.1,153.0 140.1,105.5 191.7,71.1 293.2,49.0 469.4,40.2 565.5,37.5" stroke-width="2"></polyline>
+<circle class="base-f" cx="109.1" cy="153.0" r="5"></circle><text class="halo" text-anchor="start" x="117.1" y="169.0">1 request</text>
+<circle class="acc-f" cx="140.1" cy="105.5" r="5"></circle><text class="halo" text-anchor="start" x="148.1" y="121.5">1,024 rows</text>
+<circle class="acc-f" cx="191.7" cy="71.1" r="5"></circle><text class="halo" text-anchor="start" x="199.7" y="87.1">2,048</text>
+<circle class="acc-f" cx="293.2" cy="49.0" r="5"></circle><text class="halo accb" text-anchor="middle" x="293.2" y="71.0">4,096 rows</text>
+<circle class="acc-f" cx="469.4" cy="40.2" r="5"></circle><text class="halo" text-anchor="middle" x="469.4" y="60.2">8,192</text>
+<circle class="acc-f" cx="565.5" cy="37.5" r="5"></circle><text class="halo" text-anchor="end" x="561.5" y="57.5">16,384</text>
+<text class="halo mut" text-anchor="start" x="299.2" y="111.0">4,096 rows: ~2× throughput</text>
+<text class="halo mut" text-anchor="start" x="299.2" y="129.0">for a 12 ms batch latency</text>
+</svg>
+</div>
+<figcaption>Latency vs. throughput on the RTX 2080 Ti over the 2,000 test questions (per-step kernels). Past 4,096 rows, batch latency keeps growing for minimal throughput gain.</figcaption>
+</figure>

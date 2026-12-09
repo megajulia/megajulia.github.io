@@ -1,0 +1,19 @@
+---
+---
+<nav aria-label="Contents" class="toc">
+<p>Contents</p>
+<ol>
+<li><a href="#problem">The model and the baseline bottleneck</a></li>
+<li><a href="#measurement">Measurement setup and laptop pitfalls</a></li>
+<li><a href="#architecture">Engine structure in Rust</a></li>
+<li><a href="#fusion">Fusing elementwise ops into the GEMMs</a></li>
+<li><a href="#attention">Sliding-window FlashAttention-2</a></li>
+<li><a href="#megakernel">Per-step, layer kernel, and megakernel</a></li>
+<li><a href="#glide">Porting to GLiDE-0.4B and rewriting the GEMMs</a></li>
+<li><a href="#autotuning">Per-GPU autotuning</a></li>
+<li><a href="#results">Cross-GPU numbers, TensorRT, and batching</a></li>
+<li><a href="#application">Serving behind GLiDE's HTTP API</a></li>
+<li><a href="#dead-ends">Ideas we tried and reverted</a></li>
+<li><a href="#takeaways">Takeaways</a></li>
+</ol>
+</nav>

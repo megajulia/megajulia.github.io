@@ -1,0 +1,43 @@
+---
+---
+<figure>
+<div class="scroll">
+<svg aria-label="Three-stage cp.async pipeline: while tensor cores compute MMA on one stage, the next stage lands and a third stage is issued from global memory" role="img" style="min-width:560px" viewbox="0 0 680 236">
+<text text-anchor="start" x="8.0" y="77.0">stage 0</text>
+<text text-anchor="start" x="8.0" y="121.0">stage 1</text>
+<text text-anchor="start" x="8.0" y="165.0">stage 2</text>
+<text class="mut" text-anchor="start" x="8.0" y="30.0">shared memory</text>
+<text class="mut" text-anchor="middle" x="190.0" y="30.0">prologue</text>
+<text class="mut" text-anchor="middle" x="278.0" y="30.0">step 0</text>
+<text class="mut" text-anchor="middle" x="366.0" y="30.0">step 1</text>
+<text class="mut" text-anchor="middle" x="454.0" y="30.0">step 2</text>
+<text class="mut" text-anchor="middle" x="542.0" y="30.0">step 3</text>
+<text class="mut" text-anchor="middle" x="630.0" y="30.0">step 4</text>
+<rect class="load" height="32" rx="3" width="82" x="150" y="56"></rect><text text-anchor="middle" x="191.0" y="77.0">cp.async k0</text>
+<rect class="load" height="32" rx="3" width="82" x="150" y="100"></rect><text text-anchor="middle" x="191.0" y="121.0">cp.async k1</text>
+<rect class="acc-f" height="32" rx="3" width="82" x="238" y="56"></rect><text class="on-acc" text-anchor="middle" x="279.0" y="77.0">MMA k0</text>
+<rect class="soft-f" height="32" rx="3" width="82" x="238" y="100"></rect><text class="mut" text-anchor="middle" x="279.0" y="121.0">k1 lands</text>
+<rect class="load" height="32" rx="3" width="82" x="238" y="144"></rect><text text-anchor="middle" x="279.0" y="165.0">cp.async k2</text>
+<rect class="acc-f" height="32" rx="3" width="82" x="326" y="100"></rect><text class="on-acc" text-anchor="middle" x="367.0" y="121.0">MMA k1</text>
+<rect class="soft-f" height="32" rx="3" width="82" x="326" y="144"></rect><text class="mut" text-anchor="middle" x="367.0" y="165.0">k2 lands</text>
+<rect class="load" height="32" rx="3" width="82" x="326" y="56"></rect><text text-anchor="middle" x="367.0" y="77.0">cp.async k3</text>
+<rect class="acc-f" height="32" rx="3" width="82" x="414" y="144"></rect><text class="on-acc" text-anchor="middle" x="455.0" y="165.0">MMA k2</text>
+<rect class="soft-f" height="32" rx="3" width="82" x="414" y="56"></rect><text class="mut" text-anchor="middle" x="455.0" y="77.0">k3 lands</text>
+<rect class="load" height="32" rx="3" width="82" x="414" y="100"></rect><text text-anchor="middle" x="455.0" y="121.0">cp.async k4</text>
+<rect class="acc-f" height="32" rx="3" width="82" x="502" y="56"></rect><text class="on-acc" text-anchor="middle" x="543.0" y="77.0">MMA k3</text>
+<rect class="soft-f" height="32" rx="3" width="82" x="502" y="100"></rect><text class="mut" text-anchor="middle" x="543.0" y="121.0">k4 lands</text>
+<rect class="load" height="32" rx="3" width="82" x="502" y="144"></rect><text text-anchor="middle" x="543.0" y="165.0">cp.async k5</text>
+<rect class="acc-f" height="32" rx="3" width="82" x="590" y="100"></rect><text class="on-acc" text-anchor="middle" x="631.0" y="121.0">MMA k4</text>
+<rect class="soft-f" height="32" rx="3" width="82" x="590" y="144"></rect><text class="mut" text-anchor="middle" x="631.0" y="165.0">k5 lands</text>
+<rect class="load" height="32" rx="3" width="82" x="590" y="56"></rect><text text-anchor="middle" x="631.0" y="77.0">cp.async k6</text>
+<line class="acc-s" stroke-width="2" x1="234" x2="234" y1="48" y2="184"></line>
+<line class="acc-s" stroke-width="2" x1="322" x2="322" y1="48" y2="184"></line>
+<line class="acc-s" stroke-width="2" x1="410" x2="410" y1="48" y2="184"></line>
+<line class="acc-s" stroke-width="2" x1="498" x2="498" y1="48" y2="184"></line>
+<line class="acc-s" stroke-width="2" x1="586" x2="586" y1="48" y2="184"></line>
+<text class="mut" text-anchor="start" x="234.0" y="204.0">one sync_threads barrier per K step (mauve lines)</text>
+<text class="mut" text-anchor="start" x="234.0" y="224.0">with 3 stages, 2 K steps stay in flight while tensor cores run a third</text>
+</svg>
+</div>
+<figcaption>Three-stage <code>cp.async</code> pipeline in our rewritten GEMM main loop. Turing lacks <code>cp.async</code>, so <code>sm_75</code> builds keep the two-stage register-staged loop.</figcaption>
+</figure>

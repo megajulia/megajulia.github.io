@@ -1,0 +1,18 @@
+---
+---
+<figure>
+<div class="scroll">
+<table class="bt dvt">
+<thead><tr><th>GPU (Eval 2 build, Julia-1)</th><th>128 tokens</th><th>512 tokens</th></tr></thead>
+<tbody>
+<tr><td>RTX 2080 Ti (Turing)</td><td class="dvc"><span class="dv fast"><i style="left:21.3%;width:18.7%"></i><b style="left:40.0%"></b></span><code>0.86</code></td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:0.6%"></i><b style="left:40.0%"></b></span><code>1.00</code></td></tr>
+<tr><td>RTX A500 Laptop (Ampere)</td><td class="dvc"><span class="dv fast"><i style="left:32.0%;width:8.0%"></i><b style="left:40.0%"></b></span><code>0.94</code></td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:52.0%"></i><b style="left:40.0%"></b></span><code>1.39</code></td></tr>
+<tr><td>RTX 4070 Laptop (Ada)</td><td class="dvc"><span class="dv fast"><i style="left:13.3%;width:26.7%"></i><b style="left:40.0%"></b></span><code>0.80</code></td><td class="dvc"><span class="dv fast"><i style="left:34.7%;width:5.3%"></i><b style="left:40.0%"></b></span><code>0.96</code></td></tr>
+<tr><td>RTX 5000 Ada</td><td class="dvc"><span class="dv fast"><i style="left:25.3%;width:14.7%"></i><b style="left:40.0%"></b></span><code>0.89</code></td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:8.0%"></i><b style="left:40.0%"></b></span><code>1.06</code></td></tr>
+<tr><td>L40S (Ada)</td><td class="dvc"><span class="dv fast"><i style="left:26.7%;width:13.3%"></i><b style="left:40.0%"></b></span><code>0.90</code></td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:9.3%"></i><b style="left:40.0%"></b></span><code>1.07</code></td></tr>
+<tr><td>RTX PRO 5000 Blackwell</td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:6.7%"></i><b style="left:40.0%"></b></span><code>1.05</code></td><td class="dvc"><span class="dv slow"><i style="left:40.0%;width:28.0%"></i><b style="left:40.0%"></b></span><code>1.21</code></td></tr>
+</tbody>
+</table>
+</div>
+<figcaption>Megakernel time divided by per-step time on Julia-1 (Eval 2 build; values below 1.0 in mauve mean the megakernel is faster). Even before our GEMM rewrite, the megakernel lost at 512 tokens on four of six GPUs and lost at both lengths on Blackwell. Once per-step got the new GEMMs, it beat the megakernel at 128 tokens on the A500 too (2.86 vs. 3.82 ms).</figcaption>
+</figure>

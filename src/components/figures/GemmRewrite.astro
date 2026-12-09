@@ -1,0 +1,13 @@
+---
+---
+<figure>
+<div class="legend"><span><i class="lr"></i>before rewrite</span><span><i class="lt"></i>after rewrite</span><span><i class="lp"></i>cuBLAS (1.0×)</span></div>
+<div class="bars">
+<div class="hb db"><span class="hl">128 tokens</span><span class="ht"><s style="left:59.1%;width:7.3%"></s><em class="p" style="left:25.0%"></em><em class="r" style="left:66.4%"></em><em class="n" style="left:59.1%"></em></span><span class="hv">1.27×</span></div>
+<div class="hb db"><span class="hl">256 tokens</span><span class="ht"><s style="left:25.5%;width:40.3%"></s><em class="p" style="left:25.0%"></em><em class="r" style="left:65.8%"></em><em class="n" style="left:25.5%"></em></span><span class="hv">1.00×</span></div>
+<div class="hb db"><span class="hl">512 tokens</span><span class="ht"><s style="left:19.0%;width:36.3%"></s><em class="p" style="left:25.0%"></em><em class="r" style="left:55.3%"></em><em class="n" style="left:19.0%"></em></span><span class="hv">0.95×</span></div>
+<div class="hb db"><span class="hl">1024 tokens</span><span class="ht"><s style="left:25.6%;width:66.4%"></s><em class="p" style="left:25.0%"></em><em class="r" style="left:92.0%"></em><em class="n" style="left:25.6%"></em></span><span class="hv">1.01×</span></div>
+<div class="hb axis"><span></span><span class="ht"><em style="left:0.0%">0.8×</em><em style="left:25.0%">1.0×</em><em style="left:50.0%">1.2×</em><em style="left:75.0%">1.4×</em><em style="left:100.0%">1.6×</em></span><span></span></div>
+</div>
+<figcaption>Time for one GLiDE layer's four GEMMs relative to FP16 cuBLAS on the RTX A500 at 600 MHz. From 256 tokens up, our fused GEMMs match cuBLAS.</figcaption>
+</figure>
